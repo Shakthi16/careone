@@ -2,32 +2,39 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 export default function Login() {
+  const [isRegister, setIsRegister] = useState(false)
   const [userType, setUserType] = useState('user')
+  const [name, setName] = useState('')
+  const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const navigate = useNavigate()
 
-  const handleLogin = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
     setLoading(true)
 
     try {
-      const response = await fetch('/api/auth/login', {
+      const url = isRegister ? '/api/auth/register' : '/api/auth/login'
+      const body = isRegister 
+        ? { name, email, password, phone }
+        : { email, password }
+
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify(body)
       })
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || 'Login failed')
+        throw new Error(data.message || (isRegister ? 'Registration failed' : 'Login failed'))
       }
 
       // Check role matches userType selection (optional but good for UX)
-      if (userType === 'admin' && data.role !== 'admin') {
+      if (!isRegister && userType === 'admin' && data.role !== 'admin') {
         throw new Error('Not authorized as admin')
       }
 
@@ -41,12 +48,12 @@ export default function Login() {
       }))
 
       if (data.role === 'admin') {
-        navigate('/admin/dashboard')
+        window.location.href = '/admin/dashboard'
       } else {
-        navigate('/')
+        window.location.href = '/'
       }
     } catch (err) {
-      setError(err.message || 'Login failed. Please try again.')
+      setError(err.message || 'An error occurred. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -63,32 +70,58 @@ export default function Login() {
 
         {/* Login Card */}
         <div className="bg-surface rounded-2xl shadow-lg border border-outline-variant/20 p-8">
-          {/* User Type Selector */}
-          <div className="flex gap-4 mb-8">
-            <button
-              onClick={() => setUserType('user')}
-              className={`flex-1 py-3 px-4 rounded-lg font-semibold transition ${
-                userType === 'user'
-                  ? 'bg-primary text-white'
-                  : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
-              }`}
-            >
-              Patient
-            </button>
-            <button
-              onClick={() => setUserType('admin')}
-              className={`flex-1 py-3 px-4 rounded-lg font-semibold transition ${
-                userType === 'admin'
-                  ? 'bg-primary text-white'
-                  : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
-              }`}
-            >
-              Admin
-            </button>
-          </div>
+          {/* Form Header */}
+          <h2 className="text-xl font-bold text-on-surface mb-6 text-center">
+            {isRegister ? 'Create Patient Account' : 'Welcome Back'}
+          </h2>
 
-          {/* Login Form */}
-          <form onSubmit={handleLogin} className="space-y-6">
+          {/* User Type Selector - Only show for logging in */}
+          {!isRegister && (
+            <div className="flex gap-4 mb-8">
+              <button
+                type="button"
+                onClick={() => setUserType('user')}
+                className={`flex-1 py-3 px-4 rounded-lg font-semibold transition ${
+                  userType === 'user'
+                    ? 'bg-primary text-white'
+                    : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
+                }`}
+              >
+                Patient
+              </button>
+              <button
+                type="button"
+                onClick={() => setUserType('admin')}
+                className={`flex-1 py-3 px-4 rounded-lg font-semibold transition ${
+                  userType === 'admin'
+                    ? 'bg-primary text-white'
+                    : 'bg-surface-container-low text-on-surface hover:bg-surface-container'
+                }`}
+              >
+                Admin
+              </button>
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Full Name (Register Only) */}
+            {isRegister && (
+              <div>
+                <label className="block text-sm font-semibold text-on-surface mb-2">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="John Doe"
+                  className="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                />
+              </div>
+            )}
+
             {/* Email */}
             <div>
               <label className="block text-sm font-semibold text-on-surface mb-2">
@@ -96,12 +129,30 @@ export default function Login() {
               </label>
               <input
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={userType === 'admin' ? 'admin@careone.com' : 'your@email.com'}
+                placeholder={!isRegister && userType === 'admin' ? 'admin@careone.com' : 'your@email.com'}
                 className="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
               />
             </div>
+
+            {/* Phone Number (Register Only) */}
+            {isRegister && (
+              <div>
+                <label className="block text-sm font-semibold text-on-surface mb-2">
+                  Phone Number
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="1234567890"
+                  className="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                />
+              </div>
+            )}
 
             {/* Password */}
             <div>
@@ -110,14 +161,12 @@ export default function Login() {
               </label>
               <input
                 type="password"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 className="w-full px-4 py-3 rounded-lg border border-outline-variant bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
               />
-              {userType === 'admin' && (
-                <p className="text-xs text-on-surface-variant mt-2"></p>
-              )}
             </div>
 
             {/* Error Message */}
@@ -127,14 +176,16 @@ export default function Login() {
               </div>
             )}
 
-            {/* Remember & Forgot */}
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="rounded" />
-                <span className="text-on-surface-variant">Remember me</span>
-              </label>
-              <a href="#" className="text-primary hover:underline">Forgot password?</a>
-            </div>
+            {/* Remember & Forgot (Login Only) */}
+            {!isRegister && (
+              <div className="flex items-center justify-between text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className="rounded" />
+                  <span className="text-on-surface-variant">Remember me</span>
+                </label>
+                <a href="#" className="text-primary hover:underline">Forgot password?</a>
+              </div>
+            )}
 
             {/* Submit Button */}
             <button
@@ -142,7 +193,9 @@ export default function Login() {
               disabled={loading}
               className="w-full bg-primary text-white py-3 rounded-lg font-semibold hover:opacity-90 transition disabled:opacity-50"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading 
+                ? (isRegister ? 'Creating account...' : 'Signing in...') 
+                : (isRegister ? 'Register' : 'Sign In')}
             </button>
           </form>
 
@@ -153,16 +206,21 @@ export default function Login() {
             <div className="flex-1 h-px bg-outline-variant"></div>
           </div>
 
-          {/* Sign Up Link */}
+          {/* Toggle Link */}
           <p className="text-center text-on-surface-variant text-sm">
-            Don't have an account?{' '}
-            <a href="#" className="text-primary font-semibold hover:underline">
-              Create one
-            </a>
+            {isRegister ? 'Already have an account? ' : "Don't have an account? "}
+            <button 
+              type="button"
+              onClick={() => {
+                setIsRegister(!isRegister)
+                setError('')
+              }}
+              className="text-primary font-semibold hover:underline bg-transparent border-none p-0 cursor-pointer"
+            >
+              {isRegister ? 'Sign In' : 'Create one'}
+            </button>
           </p>
         </div>
-
-       
       </div>
     </div>
   )
